@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a1a">
+<title>RC Car Controller</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a1a;
+    --surface: #12122a;
+    --card: #1a1a35;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --green: #00ff88;
+    --red: #ff3366;
+    --yellow: #ffd700;
+    --border: rgba(0,229,255,0.15);
+    --text: #e0e8ff;
+    --muted: #5a6080;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    padding-bottom: 20px;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 2px;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .bt-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .bt-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    transition: background 0.3s;
+  }
+
+  .bt-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  .section {
+    padding: 12px 16px 0;
+  }
+
+  .section-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  /* BT Connect Panel */
+  .connect-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .connect-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  #device-select {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    appearance: none;
+  }
+
+  .connect-btn {
+    background: linear-gradient(135deg, #00e5ff22, #00e5ff11);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    color: var(--accent);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 10px 16px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .connect-btn:active { transform: scale(0.96); background: var(--accent); color: var(--bg); }
+
+  .conn-info {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .conn-info.ok { color: var(--green); }
+  .conn-info.err { color: var(--red); }
+
+  /* D-Pad */
+  .dpad-wrap {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 72px);
+    grid-template-rows: repeat(3, 72px);
+    gap: 6px;
+  }
+
+  .dpad-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 28px;
+    transition: all 0.1s;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dpad-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0;
+    border-radius: 12px;
+    transition: opacity 0.1s;
+  }
+
+  .dpad-btn.active::after { opacity: 0.15; }
+  .dpad-btn.active { border-color: var(--accent); transform: scale(0.94); }
+
+  .dpad-btn.stop-btn {
+    background: #2a0a0a;
+    border-color: var(--red);
+    color: var(--red);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+
+  .dpad-btn.stop-btn.active { background: var(--red); color: white; }
+  .dpad-btn.empty { border: none; background: transparent; pointer-events: none; }
+
+  /* Auto mode + info panel */
+  .side-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .auto-btn {
+    background: #0a2a15;
+    border: 1px solid #00ff8844;
+    border-radius: 12px;
+    color: var(--green);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 14px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .auto-btn.on {
+    background: var(--green);
+    color: var(--bg);
+    border-color: var(--green);
+    box-shadow: 0 0 20px var(--green)44;
+  }
+
+  .info-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .info-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 1px; }
+  .info-val { font-family: 'Orbitron', sans-serif; font-size: 20px; color: var(--yellow); font-weight: 700; }
+  .info-unit { font-size: 10px; color: var(--muted); }
+
+  /* Speed slider */
+  .speed-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+
+  .speed-label { font-size: 11px; color: var(--muted); min-width: 50px; letter-spacing: 1px; }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 10px var(--accent)66;
+  }
+
+  .speed-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    color: var(--accent);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  /* Servo grid */
+  .servo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .servo-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+
+  .servo-name {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .servo-btns {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .sv-btn {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 20px;
+    padding: 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.1s;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .sv-btn:active { background: var(--accent); color: var(--bg); border-color: var(--accent); transform: scale(0.94); }
+
+  .servo-bar-wrap {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .servo-bar {
+    height: 100%;
+    background: var(--accent2);
+    border-radius: 2px;
+    transition: width 0.2s;
+  }
+
+  .servo-pos-text {
+    font-size: 10px;
+    color: var(--accent2);
+    margin-top: 4px;
+    text-align: right;
+  }
+
+  /* Command log */
+  .cmd-terminal {
+    background: #050510;
+    border: 1px solid #00ff8822;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    min-height: 60px;
+    max-height: 100px;
+    overflow-y: auto;
+  }
+
+  .cmd-line { margin-bottom: 2px; opacity: 0.7; }
+  .cmd-line:last-child { opacity: 1; color: #00ffcc; }
+  .cmd-line::before { content: '> '; color: var(--muted); }
+
+  /* Notice */
+  .notice {
+    background: #1a1200;
+    border: 1px solid #ffd70033;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--yellow);
+    margin: 12px 16px 0;
+    line-height: 1.6;
+  }
+
+  .notice strong { color: #ffec6e; }
+
+  /* Pulse animation for auto mode */
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .pulsing { animation: pulse 1s infinite; }
+
+  /* Voice Control */
+  .voice-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .voice-main-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .mic-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: #001a2a;
+    color: var(--accent);
+    font-size: 28px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .mic-btn.listening {
+    border-color: var(--red);
+    background: #2a0010;
+    color: var(--red);
+    box-shadow: 0 0 0 0 var(--red);
+    animation: micpulse 1s infinite;
+  }
+
+  @keyframes micpulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,51,102,0.5); }
+    70% { box-shadow: 0 0 0 14px rgba(255,51,102,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,51,102,0); }
+  }
+
+  .voice-info { flex: 1; }
+
+  .voice-heard {
+    font-size: 13px;
+    color: var(--accent);
+    min-height: 20px;
+    margin-bottom: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  .voice-status {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .voice-status.ok { color: var(--green); }
+  .voice-status.err { color: var(--red); }
+  .voice-status.listening { color: var(--yellow); }
+
+  .voice-cmds {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .vcmd-tag {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    padding: 3px 8px;
+    letter-spacing: 0.5px;
+  }
+
+  .vcmd-tag span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">RC<span>CAR</span></div>
+  <div class="bt-status">
+    <div class="bt-dot" id="bt-dot"></div>
+    <span id="bt-text">Disconnected</span>
+  </div>
+</div>
+
+<div class="notice">
+  <strong>&#9888; Important:</strong> Chrome browser la mattum Web Bluetooth work aagum. iPhone la work aagaathu — Android Chrome use pannunga.
+</div>
+
+<!-- BT Connect -->
+<div class="section" style="margin-top:12px;">
+  <div class="section-title">Bluetooth Connection</div>
+  <div class="connect-panel">
+    <div class="connect-row">
+      <select id="device-select">
+        <option value="">HC-05 / HC-06 scan pannunga...</option>
+      </select>
+      <button class="connect-btn" onclick="connectBluetooth()" id="conn-btn">SCAN &amp; CONNECT</button>
+    </div>
+    <div class="conn-info" id="conn-info">Bluetooth button click pannunga — HC-05 pair aagum</div>
+  </div>
+</div>
+
+<!-- D-Pad + Side Panel -->
+<div class="section" style="margin-top:14px;">
+  <div class="section-title">Movement Control</div>
+  <div class="dpad-wrap">
+    <div class="dpad">
+      <div class="dpad-btn empty"></div>
+      <div class="dpad-btn" id="btn-F" ontouchstart="if(!touchMoved)pressBtn('F')" ontouchend="if(!touchMoved)releaseBtn()" onmousedown="pressBtn('F')" onmouseup="releaseBtn()">&#9650;</div>
+      <div class="dpad-btn empty"></div>
+
+      <div class="dpad-btn" id="btn-L" ontouchstart="if(!touchMoved)pressBtn('L')" ontouchend="if(!touchMoved)releaseBtn()" onmousedown="pressBtn('L')" onmouseup="releaseBtn()">&#9668;</div>
+      <div class="dpad-btn stop-btn" id="btn-S" ontouchstart="touchMoved=false" ontouchend="if(!touchMoved)pressStop()" onmousedown="pressStop()">STOP</div>
+      <div class="dpad-btn" id="btn-R" ontouchstart="if(!touchMoved)pressBtn('R')" ontouchend="if(!touchMoved)releaseBtn()" onmousedown="pressBtn('R')" onmouseup="releaseBtn()">&#9658;</div>
+
+      <div class="dpad-btn empty"></div>
+      <div class="dpad-btn" id="btn-B" ontouchstart="if(!touchMoved)pressBtn('B')" ontouchend="if(!touchMoved)releaseBtn()" onmousedown="pressBtn('B')" onmouseup="releaseBtn()">&#9660;</div>
+      <div class="dpad-btn empty"></div>
+    </div>
+
+    <div class="side-panel">
+      <button class="auto-btn" id="auto-btn" onclick="toggleAuto()">
+        AUTO<br>MODE<br><span id="auto-state" style="font-size:9px;">OFF</span>
+      </button>
+      <div class="info-box">
+        <div class="info-label">DISTANCE</div>
+        <div class="info-val" id="dist-val">--</div>
+        <div class="info-unit">cm</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Speed -->
+<div class="section" style="margin-top:12px;">
+  <div class="section-title">Speed Control</div>
+  <div class="speed-row">
+    <span class="speed-label">SPEED</span>
+    <input type="range" min="100" max="255" step="1" value="180" id="speed-slider" oninput="updateSpeed(this.value)">
+    <span class="speed-val" id="speed-out">180</span>
+  </div>
+</div>
+
+<!-- Servos -->
+<div class="section" style="margin-top:14px;">
+  <div class="section-title">Servo Control</div>
+  <div class="servo-grid">
+    <div class="servo-card">
+      <div class="servo-name">SERVO 1 — CH.0</div>
+      <div class="servo-btns">
+        <div class="sv-btn" ontouchstart="servoCmd(0,'1')" onmousedown="servoCmd(0,'1')">+</div>
+        <div class="sv-btn" ontouchstart="servoCmd(0,'2')" onmousedown="servoCmd(0,'2')">&#8722;</div>
+      </div>
+      <div class="servo-bar-wrap"><div class="servo-bar" id="bar0" style="width:50%"></div></div>
+      <div class="servo-pos-text" id="sp0">90°</div>
+    </div>
+    <div class="servo-card">
+      <div class="servo-name">SERVO 2 — CH.1</div>
+      <div class="servo-btns">
+        <div class="sv-btn" ontouchstart="servoCmd(1,'3')" onmousedown="servoCmd(1,'3')">+</div>
+        <div class="sv-btn" ontouchstart="servoCmd(1,'4')" onmousedown="servoCmd(1,'4')">&#8722;</div>
+      </div>
+      <div class="servo-bar-wrap"><div class="servo-bar" id="bar1" style="width:50%"></div></div>
+      <div class="servo-pos-text" id="sp1">90°</div>
+    </div>
+    <div class="servo-card">
+      <div class="servo-name">SERVO 3 — CH.2</div>
+      <div class="servo-btns">
+        <div class="sv-btn" ontouchstart="servoCmd(2,'5')" onmousedown="servoCmd(2,'5')">+</div>
+        <div class="sv-btn" ontouchstart="servoCmd(2,'6')" onmousedown="servoCmd(2,'6')">&#8722;</div>
+      </div>
+      <div class="servo-bar-wrap"><div class="servo-bar" id="bar2" style="width:50%"></div></div>
+      <div class="servo-pos-text" id="sp2">90°</div>
+    </div>
+    <div class="servo-card">
+      <div class="servo-name">SERVO 4 — CH.3</div>
+      <div class="servo-btns">
+        <div class="sv-btn" ontouchstart="servoCmd(3,'7')" onmousedown="servoCmd(3,'7')">+</div>
+        <div class="sv-btn" ontouchstart="servoCmd(3,'8')" onmousedown="servoCmd(3,'8')">&#8722;</div>
+      </div>
+      <div class="servo-bar-wrap"><div class="servo-bar" id="bar3" style="width:50%"></div></div>
+      <div class="servo-pos-text" id="sp3">90°</div>
+    </div>
+  </div>
+</div>
+
+<!-- Voice Control -->
+<div class="section" style="margin-top:14px;">
+  <div class="section-title">Voice Control</div>
+  <div class="voice-panel">
+    <div class="voice-main-row">
+      <div class="mic-btn" id="mic-btn" onclick="toggleVoice()">&#127908;</div>
+      <div class="voice-info">
+        <div class="voice-heard" id="voice-heard">Mic button press pannunga...</div>
+        <div class="voice-status" id="voice-status">Ready</div>
+      </div>
+    </div>
+    <div class="voice-cmds">
+      <div class="vcmd-tag"><span>"Forward"</span> / "Munde"</div>
+      <div class="vcmd-tag"><span>"Backward"</span> / "Pinna"</div>
+      <div class="vcmd-tag"><span>"Left"</span> / "Idathu"</div>
+      <div class="vcmd-tag"><span>"Right"</span> / "Valathu"</div>
+      <div class="vcmd-tag"><span>"Stop"</span> / "Nillu"</div>
+      <div class="vcmd-tag"><span>"Auto"</span> mode</div>
+    </div>
+  </div>
+</div>
+
+<!-- Terminal log -->
+<div class="section" style="margin-top:14px;">
+  <div class="section-title">Command Log</div>
+  <div class="cmd-terminal" id="cmd-log">
+    <div class="cmd-line">System ready. Connect HC-05...</div>
+  </div>
+</div>
+
+<script>
+  let btDevice = null;
+  let btChar = null;
+  let connected = false;
+  let autoMode = false;
+  let servoPos = [90, 90, 90, 90]; // degrees 0-180 matching Arduino
+  let currentCmd = null;
+  let holdInterval = null;
+  let speedVal = 180;
+
+  const SERVO_MIN = 0, SERVO_MAX = 180;
+
+  function log(msg) {
+    const box = document.getElementById('cmd-log');
+    const line = document.createElement('div');
+    line.className = 'cmd-line';
+    line.textContent = msg;
+    box.appendChild(line);
+    if (box.children.length > 20) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function connectBluetooth() {
+    const btn = document.getElementById('conn-btn');
+    const info = document.getElementById('conn-info');
+
+    if (!navigator.bluetooth) {
+      info.textContent = '❌ Web Bluetooth support illai. Android Chrome use pannunga!';
+      info.className = 'conn-info err';
+      return;
+    }
+
+    try {
+      btn.textContent = 'SCANNING...';
+      info.textContent = 'Bluetooth devices search pannukirom...';
+      info.className = 'conn-info';
+
+      btDevice = await navigator.bluetooth.requestDevice({
+        filters: [
+          { name: 'HC-05' },
+          { name: 'HC-06' },
+          { namePrefix: 'HC' },
+          { namePrefix: 'BT' }
+        ],
+        optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+      });
+
+      info.textContent = 'Connecting to ' + btDevice.name + '...';
+      const server = await btDevice.gatt.connect();
+      const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+      btChar = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+
+      connected = true;
+      document.getElementById('bt-dot').className = 'bt-dot connected';
+      document.getElementById('bt-text').textContent = btDevice.name || 'Connected';
+      info.textContent = '✓ ' + (btDevice.name || 'Device') + ' connected!';
+      info.className = 'conn-info ok';
+      btn.textContent = 'CONNECTED';
+      log('Connected: ' + (btDevice.name || 'BT Device'));
+
+      btDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+    } catch (e) {
+      info.textContent = '❌ ' + (e.message || 'Connection failed');
+      info.className = 'conn-info err';
+      btn.textContent = 'RETRY CONNECT';
+      log('Error: ' + e.message);
+    }
+  }
+
+  function onDisconnected() {
+    connected = false;
+    btChar = null;
+    document.getElementById('bt-dot').className = 'bt-dot';
+    document.getElementById('bt-text').textContent = 'Disconnected';
+    document.getElementById('conn-btn').textContent = 'RECONNECT';
+    document.getElementById('conn-info').textContent = 'Disconnected. Reconnect pannunga.';
+    document.getElementById('conn-info').className = 'conn-info err';
+    log('Disconnected from device');
+  }
+
+  async function sendCmd(cmd) {
+    log('CMD: ' + cmd);
+    if (!connected || !btChar) return;
+    try {
+      const enc = new TextEncoder();
+      await btChar.writeValue(enc.encode(cmd));
+    } catch(e) {
+      log('Send error: ' + e.message);
+    }
+  }
+
+  function pressBtn(cmd) {
+    if (autoMode) return;
+    currentCmd = cmd;
+    const el = document.getElementById('btn-' + cmd);
+    if (el) el.classList.add('active');
+    sendCmd(cmd);
+    clearInterval(holdInterval);
+    holdInterval = setInterval(() => sendCmd(cmd), 200);
+  }
+
+  function releaseBtn() {
+    clearInterval(holdInterval);
+    if (currentCmd) {
+      const el = document.getElementById('btn-' + currentCmd);
+      if (el) el.classList.remove('active');
+      currentCmd = null;
+    }
+    if (!autoMode) sendCmd('S');
+  }
+
+  function pressStop() {
+    clearInterval(holdInterval);
+    currentCmd = null;
+    autoMode = false;
+    document.getElementById('auto-btn').classList.remove('on', 'pulsing');
+    document.getElementById('auto-state').textContent = 'OFF';
+    ['F','B','L','R'].forEach(c => {
+      const el = document.getElementById('btn-' + c);
+      if (el) el.classList.remove('active');
+    });
+    const sb = document.getElementById('btn-S');
+    if (sb) { sb.classList.add('active'); setTimeout(() => sb.classList.remove('active'), 200); }
+    sendCmd('S');
+    log('STOP — All motors halted');
+  }
+
+  function toggleAuto() {
+    autoMode = !autoMode;
+    const btn = document.getElementById('auto-btn');
+    const state = document.getElementById('auto-state');
+    if (autoMode) {
+      btn.classList.add('on', 'pulsing');
+      state.textContent = 'ON';
+      sendCmd('A'); // Arduino: autoMode = true
+      log('AUTO MODE activated');
+      simulateDist();
+    } else {
+      btn.classList.remove('on', 'pulsing');
+      state.textContent = 'OFF';
+      sendCmd('M'); // Arduino: autoMode = false
+      document.getElementById('dist-val').textContent = '--';
+      log('AUTO MODE deactivated');
+    }
+  }
+
+  function simulateDist() {
+    if (!autoMode) return;
+    const d = Math.floor(Math.random() * 90) + 5;
+    document.getElementById('dist-val').textContent = d;
+    const dv = document.getElementById('dist-val');
+    dv.style.color = d < 20 ? '#ff3366' : d < 40 ? '#ffd700' : '#00ff88';
+    setTimeout(simulateDist, 1000);
+  }
+
+  function servoCmd(ch, key) {
+    const delta = ['1','3','5','7'].includes(key) ? 15 : -15; // 15 degrees matching Arduino
+    servoPos[ch] = Math.max(SERVO_MIN, Math.min(SERVO_MAX, servoPos[ch] + delta));
+    document.getElementById('sp' + ch).textContent = servoPos[ch] + '°';
+    const pct = Math.round((servoPos[ch] / SERVO_MAX) * 100);
+    document.getElementById('bar' + ch).style.width = pct + '%';
+    sendCmd(key);
+    log('Servo ' + (ch+1) + ': ' + servoPos[ch] + '° [key=' + key + ']');
+  }
+
+  function updateSpeed(val) {
+    speedVal = parseInt(val);
+    document.getElementById('speed-out').textContent = speedVal;
+    log('Speed set: ' + speedVal);
+  }
+
+  // ---- VOICE CONTROL ----
+  let recognition = null;
+  let voiceActive = false;
+
+  const voiceMap = {
+    'forward':   'F', 'munde':    'F', 'முன்னே':  'F', 'போ':       'F',
+    'backward':  'B', 'pinna':    'B', 'பின்னே':  'B', 'திரும்பு': 'B',
+    'left':      'L', 'idathu':   'L', 'இடது':    'L', 'left side': 'L',
+    'right':     'R', 'valathu':  'R', 'வலது':    'R', 'right side':'R',
+    'stop':      'S', 'nillu':    'S', 'நிறுத்து':'S', 'halt':      'S',
+    'auto':      'A', 'automatic':'A', 'obstacle': 'A',
+    'manual':    'M', 'manual mode':'M',
+  };
+
+  function initVoice() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      document.getElementById('voice-status').textContent = '❌ Voice support illai (Chrome use pannunga)';
+      document.getElementById('voice-status').className = 'voice-status err';
+      return false;
+    }
+    recognition = new SpeechRec();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-IN';
+
+    recognition.onstart = () => {
+      document.getElementById('voice-status').textContent = '&#127908; Listening...';
+      document.getElementById('voice-status').className = 'voice-status listening';
+      document.getElementById('mic-btn').classList.add('listening');
+    };
+
+    recognition.onresult = (e) => {
+      let interim = '', final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.toLowerCase().trim();
+        if (e.results[i].isFinal) final += t;
+        else interim += t;
+      }
+      const heard = final || interim;
+      document.getElementById('voice-heard').textContent = '"' + heard + '"';
+
+      if (final) {
+        const cmd = matchVoice(final);
+        if (cmd) {
+          const names = {F:'FORWARD',B:'BACKWARD',L:'LEFT',R:'RIGHT',S:'STOP',A:'AUTO'};
+          document.getElementById('voice-status').textContent = '✓ Command: ' + names[cmd];
+          document.getElementById('voice-status').className = 'voice-status ok';
+          if (cmd === 'A') { toggleAuto(); }
+          else if (cmd === 'S') { pressStop(); }
+          else {
+            sendCmd(cmd);
+            log('VOICE: ' + names[cmd]);
+            setTimeout(() => { if(!autoMode) sendCmd('S'); }, 1500);
+          }
+        } else {
+          document.getElementById('voice-status').textContent = '? "' + final + '" — command theriyavillai';
+          document.getElementById('voice-status').className = 'voice-status err';
+          log('VOICE unknown: ' + final);
+        }
+      }
+    };
+
+    recognition.onerror = (e) => {
+      document.getElementById('voice-status').textContent = 'Error: ' + e.error;
+      document.getElementById('voice-status').className = 'voice-status err';
+      stopVoice();
+    };
+
+    recognition.onend = () => {
+      if (voiceActive) {
+        try { recognition.start(); } catch(e) {}
+      } else {
+        document.getElementById('mic-btn').classList.remove('listening');
+        document.getElementById('voice-status').textContent = 'Stopped';
+        document.getElementById('voice-status').className = 'voice-status';
+      }
+    };
+    return true;
+  }
+
+  function matchVoice(text) {
+    for (const [word, cmd] of Object.entries(voiceMap)) {
+      if (text.includes(word)) return cmd;
+    }
+    return null;
+  }
+
+  function toggleVoice() {
+    if (!recognition && !initVoice()) return;
+    if (!voiceActive) {
+      voiceActive = true;
+      document.getElementById('voice-heard').textContent = 'Listening... speak now!';
+      try { recognition.start(); } catch(e) {}
+      log('VOICE control started');
+    } else {
+      stopVoice();
+    }
+  }
+
+  function stopVoice() {
+    voiceActive = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('voice-status').textContent = 'Stopped';
+    document.getElementById('voice-status').className = 'voice-status';
+    try { recognition.stop(); } catch(e) {}
+    log('VOICE control stopped');
+  }
+
+  // Smart touch handling: button press works, page scroll works, no conflict
+  let touchStartY = 0;
+  let touchMoved = false;
+
+  document.querySelectorAll('.dpad-btn:not(.empty), .sv-btn').forEach(el => {
+    el.addEventListener('touchstart', e => {
+      touchStartY = e.touches[0].clientY;
+      touchMoved = false;
+    }, { passive: true });
+
+    el.addEventListener('touchmove', e => {
+      const dy = Math.abs(e.touches[0].clientY - touchStartY);
+      if (dy > 8) {
+        touchMoved = true;
+        // user is scrolling — release any held button
+        releaseBtn();
+      } else {
+        e.preventDefault(); // small movement = button hold, block scroll
+      }
+    }, { passive: false });
+
+    el.addEventListener('touchend', e => {
+      if (touchMoved) return; // was a scroll, ignore
+    }, { passive: true });
+  });
+</script>
+</body>
+</html>
